@@ -7,33 +7,39 @@ HANDLE getFile(char* fileName);
 int processFile(HANDLE hFile);
 
 int main(int argc, char *argv[]) {
+    int returnStatus = 0;
+
     // Validate usage
     if (argc < 2) {
         fprintf(stderr, "Usage: wcat [file]\n");
         return 1;
     }
 
-    char* fileName = argv[1];
+    for(int i = 1; i < argc; i++) {
+        char* fileName = argv[i];
 
-    // Get file handle
-    HANDLE hFile = getFile(fileName);
+        HANDLE hFile = getFile(fileName);
 
-    if(hFile == INVALID_HANDLE_VALUE || hFile == NULL) {
-        DWORD error = GetLastError();
+        if(hFile == INVALID_HANDLE_VALUE || hFile == NULL) {
+            DWORD error = GetLastError();
 
-        if(error == ERROR_FILE_NOT_FOUND) {
-            fprintf(stderr, "[ERROR] File %s not found\n", fileName);
+            if(error == ERROR_FILE_NOT_FOUND) {
+                fprintf(stderr, "[ERROR] File %s not found\n", fileName);
+            }
+
+            returnStatus = 1;
+            continue;
         }
 
-        return 1;
+        int result = processFile(hFile);
+        if (result != 0) {
+            returnStatus = 1;
+        }
+        
+        CloseHandle(hFile);
     }
 
-    // Open and print to stdout
-    int result = processFile(hFile);
-    
-    CloseHandle(hFile);
-
-    return result;
+    return returnStatus;
 }
 
 HANDLE getFile(char* fileName) {
