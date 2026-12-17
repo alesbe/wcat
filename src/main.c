@@ -1,32 +1,42 @@
 #include <stdio.h>
 #include <windows.h>
 
-// open()	CreateFileA()
-// read()	ReadFile()
-// write()	WriteFile()
-// close()	CloseHandle()
-// File descriptor (int)	HANDLE
-// errno	GetLastError()
-// STDOUT_FILENO	GetStdHandle(STD_OUTPUT_HANDLE)
-// malloc()	malloc() o HeapAlloc()
+#define BUFFER_SIZE 4096
 
-#define INITIAL_BUFFER_SIZE 4096
-
-void readFile(char* fileName);
+HANDLE getFile(char* fileName);
+int processFile(HANDLE hFile);
 
 int main(int argc, char *argv[]) {
     // Validate usage
     if (argc < 2) {
-        printf("Usage: wcat [file]\n");
+        fprintf(stderr, "Usage: wcat [file]\n");
         return 1;
     }
 
-    readFile(argv[1]);
+    char* fileName = argv[1];
 
-    return 0;
+    // Get file handle
+    HANDLE hFile = getFile(fileName);
+
+    if(hFile == INVALID_HANDLE_VALUE || hFile == NULL) {
+        DWORD error = GetLastError();
+
+        if(error == ERROR_FILE_NOT_FOUND) {
+            fprintf(stderr, "[ERROR] File %s not found\n", fileName);
+        }
+
+        return 1;
+    }
+
+    // Open and print to stdout
+    int result = processFile(hFile);
+    
+    CloseHandle(hFile);
+
+    return result;
 }
 
-void readFile(char* fileName) {
+HANDLE getFile(char* fileName) {
     HANDLE hFile = CreateFileA(
         fileName,
         GENERIC_READ,
@@ -37,19 +47,22 @@ void readFile(char* fileName) {
         NULL
     );
 
-    if(hFile == INVALID_HANDLE_VALUE) {
-        DWORD error = GetLastError();
+    return hFile;
+}
 
-        if(error == ERROR_FILE_NOT_FOUND) {
-            printf("[ERROR] File %s not found\n", fileName);
-        }
+int processFile(HANDLE hFile) {
+    char buffer[BUFFER_SIZE];
+    DWORD bytesRead, bytesWritten;
+    HANDLE hStdOutput = GetStdHandle(
+        STD_OUTPUT_HANDLE
+    );
 
-        return;
+    if(hStdOutput == INVALID_HANDLE_VALUE || hStdOutput == NULL) {
+        fprintf(stderr, "[ERROR] Couldn't get standard output handle\n");
+        return 1;
     }
 
-    char buffer[INITIAL_BUFFER_SIZE];
-    DWORD bytesRead;
-
+    // Read-Write stream: While there's content from the file to read, load to buffer and print to stdout.
     while (1) {
         BOOL isFileRead = ReadFile(
             hFile,
@@ -63,22 +76,30 @@ void readFile(char* fileName) {
             DWORD error = GetLastError();
 
             if(error == ERROR_INVALID_USER_BUFFER || error == ERROR_NOT_ENOUGH_MEMORY) {
-                printf("[ERROR] Not enough memory\n");
+                fprintf(stderr, "[ERROR] Not enough memory\n");
             }
 
-            break;
-        } else {
-            for(DWORD i = 0; i < bytesRead; i++) {
-                printf("%c", buffer[i]);
-            }
+            return 1;
         }
 
+        BOOL isWriteFile = WriteFile(
+            hStdOutput,
+            buffer,
+            bytesRead,
+            &bytesWritten,
+            NULL
+        );
+
+        if(!isWriteFile) {
+            fprintf(stderr, "[ERROR] Couldn't write file output.");
+            return 1;
+        }
+
+        // If there are not more bytes left to read
         if (bytesRead == 0) {
             break;
         }
     }
 
-    CloseHandle(hFile);
-
-    return;
+    return 0;
 }
