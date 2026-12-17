@@ -9,12 +9,21 @@ int processFile(HANDLE hFile);
 int main(int argc, char *argv[]) {
     int returnStatus = 0;
 
-    // Validate usage
+    // Process as stdin
     if (argc < 2) {
-        fprintf(stderr, "Usage: wcat [file]\n");
-        return 1;
+        HANDLE hStdInput = GetStdHandle(
+            STD_INPUT_HANDLE
+        );
+
+        if(hStdInput == INVALID_HANDLE_VALUE || hStdInput == NULL) {
+            fprintf(stderr, "[ERROR] Couldn't get the standard input handle\n");
+            return 1;
+        }
+
+        return processFile(hStdInput);
     }
 
+    // Process as each file listed as args
     for(int i = 1; i < argc; i++) {
         char* fileName = argv[i];
 
@@ -80,6 +89,11 @@ int processFile(HANDLE hFile) {
 
         if(!isFileRead) {
             DWORD error = GetLastError();
+
+            // Note: When using stdin with a pipe, it might return this status when there's not more bytes to read from it. It's not an actual error, so we return 0.
+            if(error == ERROR_BROKEN_PIPE) {
+                return 0;
+            }
 
             if(error == ERROR_INVALID_USER_BUFFER || error == ERROR_NOT_ENOUGH_MEMORY) {
                 fprintf(stderr, "[ERROR] Not enough memory\n");
