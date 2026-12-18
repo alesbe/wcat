@@ -3,55 +3,40 @@
 
 #define BUFFER_SIZE 4096
 
-HANDLE getFile(char* fileName);
-int processFile(HANDLE hFile);
+int copyStream(HANDLE hFile, HANDLE hOutput);
+int processFile(char* fileName, HANDLE hOutput);
+int processStdin(HANDLE hOutput);
+
 
 int main(int argc, char *argv[]) {
     int returnStatus = 0;
 
+    // Get stdout handle
+    HANDLE hStdOutput = GetStdHandle(
+        STD_OUTPUT_HANDLE
+    );
+
+    if(hStdOutput == INVALID_HANDLE_VALUE || hStdOutput == NULL) {
+        fprintf(stderr, "[ERROR] Couldn't get standard output handle\n");
+        return 1;
+    }
+
     // Process as stdin
     if (argc < 2) {
-        HANDLE hStdInput = GetStdHandle(
-            STD_INPUT_HANDLE
-        );
-
-        if(hStdInput == INVALID_HANDLE_VALUE || hStdInput == NULL) {
-            fprintf(stderr, "[ERROR] Couldn't get the standard input handle\n");
-            return 1;
-        }
-
-        return processFile(hStdInput);
+        return processStdin(hStdOutput);
     }
 
     // Process as each file listed as args
     for(int i = 1; i < argc; i++) {
-        char* fileName = argv[i];
-
-        HANDLE hFile = getFile(fileName);
-
-        if(hFile == INVALID_HANDLE_VALUE || hFile == NULL) {
-            DWORD error = GetLastError();
-
-            if(error == ERROR_FILE_NOT_FOUND) {
-                fprintf(stderr, "[ERROR] File %s not found\n", fileName);
-            }
-
-            returnStatus = 1;
-            continue;
-        }
-
-        int result = processFile(hFile);
-        if (result != 0) {
+        if(processFile(argv[i], hStdOutput) != 0) {
             returnStatus = 1;
         }
-        
-        CloseHandle(hFile);
     }
 
     return returnStatus;
 }
 
-HANDLE getFile(char* fileName) {
+int processFile(char* fileName, HANDLE hOutput) {
     HANDLE hFile = CreateFileA(
         fileName,
         GENERIC_READ,
@@ -62,25 +47,46 @@ HANDLE getFile(char* fileName) {
         NULL
     );
 
-    return hFile;
-}
+    if(hFile == INVALID_HANDLE_VALUE || hFile == NULL) {
+        DWORD error = GetLastError();
 
-int processFile(HANDLE hFile) {
-    char buffer[BUFFER_SIZE];
-    DWORD bytesRead, bytesWritten;
-    HANDLE hStdOutput = GetStdHandle(
-        STD_OUTPUT_HANDLE
-    );
+        if(error == ERROR_FILE_NOT_FOUND) {
+            fprintf(stderr, "[ERROR] File %s not found\n", fileName);
+        }
 
-    if(hStdOutput == INVALID_HANDLE_VALUE || hStdOutput == NULL) {
-        fprintf(stderr, "[ERROR] Couldn't get standard output handle\n");
         return 1;
     }
+
+    int result = copyStream(hFile, hOutput);
+
+    CloseHandle(hFile);
+
+    return result;
+}
+
+
+int processStdin(HANDLE hOutput) {
+    // Get stdin handle
+    HANDLE hStdInput = GetStdHandle(
+        STD_INPUT_HANDLE
+    );
+
+    if(hStdInput == INVALID_HANDLE_VALUE || hStdInput == NULL) {
+        fprintf(stderr, "[ERROR] Couldn't get the standard input handle\n");
+        return 1;
+    }
+
+    return copyStream(hStdInput, hOutput);
+}
+
+int copyStream(HANDLE hInput, HANDLE hOutput) {
+    char buffer[BUFFER_SIZE];
+    DWORD bytesRead, bytesWritten;
 
     // Read-Write stream: While there's content from the file to read, load to buffer and print to stdout.
     while (1) {
         BOOL isFileRead = ReadFile(
-            hFile,
+            hInput,
             buffer,
             sizeof(buffer),
             &bytesRead,
@@ -103,7 +109,7 @@ int processFile(HANDLE hFile) {
         }
 
         BOOL isWriteFile = WriteFile(
-            hStdOutput,
+            hOutput,
             buffer,
             bytesRead,
             &bytesWritten,
