@@ -2,7 +2,7 @@
 
 `wcat` is a minimal implementation of the Unix `cat` utility for Windows, written in C using the native Win32 API. It concatenates files and copies their contents to standard output (`stdout`) without requiring WSL or third-party libraries.
 
-<img width="1246" height="240" alt="Captura de pantalla 2026-12-18 124946" src="https://github.com/user-attachments/assets/3478b7f0-7299-418e-892b-bccedd1623aa" />
+<img width="1233" height="206" alt="Captura de pantalla 2026-12-18 132105" src="https://github.com/user-attachments/assets/8d69799e-336e-4761-b5dc-34412dca86a4" />
 
 ## Features
 
