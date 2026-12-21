@@ -9,6 +9,7 @@
 - Read and concatenate multiple files in order.
 - Read from standard input (`stdin`) when no file arguments are provided.
 - Support pipes and output redirection through the shell.
+- Number output lines continuously across multiple files.
 - Process data in 4 KiB blocks without loading entire files into memory.
 - Continue processing remaining files after an input error.
 
@@ -29,8 +30,14 @@ gcc -Wall -Wextra -O2 src/main.c -o wcat.exe
 ## Usage
 
 ```text
-wcat [file ...]
+wcat [options] [file ...]
 ```
+
+### Options
+
+| Option | Description |
+|--------|-------------|
+| `-n` | Number all output lines. |
 
 ### Display a file
 
@@ -42,6 +49,12 @@ wcat [file ...]
 
 ```powershell
 .\wcat.exe file1.txt file2.txt
+```
+
+### Number output lines
+
+```powershell
+.\wcat.exe -n file1.txt file2.txt
 ```
 
 ### Read from standard input
@@ -58,5 +71,7 @@ wcat.exe file1.txt file2.txt > combined.txt
 
 ## Exit codes
 
-- `0`: Successful execution.
-- `1`: An error occurred while processing one or more inputs.
+| Code | Description |
+|------|-------------|
+| `0` | Successful execution. |
+| `1` | An error occurred during execution. |
