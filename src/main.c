@@ -183,16 +183,20 @@ int copyStream(HANDLE hInput, HANDLE hOutput, const Options* options) {
 
 int writeNumberedLines(HANDLE hOutput, char* buffer, int bytesRead, DWORD* bytesWritten, int* lineNumber) {
     int initialPosition = 0;
+    static bool atLineStart = true;
 
     for(int i = 0; i < bytesRead; i++) {
-
-        // If it's a new line or start of buffer
-        if(buffer[i] == '\n') {
-            if(printCount(lineNumber, hOutput, bytesWritten) == 1) {
-                fprintf(stderr, "[ERROR] Couldn't write number prefix.");
+        // Print number at beginning of a line
+        if(atLineStart) {
+            if(printCount(*lineNumber, hOutput, bytesWritten) != 0) {
                 return 1;
             }
 
+            atLineStart = false;
+        }
+
+        // Write segment when reaching a newline or the end of the buffer
+        if(buffer[i] == '\n' || i == bytesRead - 1) {
             BOOL isWriteFile = WriteFile(
                 hOutput,
                 buffer + initialPosition,
@@ -207,28 +211,12 @@ int writeNumberedLines(HANDLE hOutput, char* buffer, int bytesRead, DWORD* bytes
             }
 
             initialPosition = i + 1;
-            *lineNumber = *lineNumber + 1;
         }
 
-        // If we got to the end of the bytes to write, print the rest
-        if(i == bytesRead - 1) {
-            if(printCount(lineNumber, hOutput, bytesWritten) == 1) {
-                fprintf(stderr, "[ERROR] Couldn't write number prefix.");
-                return 1;
-            }
-
-            BOOL isWriteFile = WriteFile(
-                hOutput,
-                buffer + initialPosition,
-                i - initialPosition + 1,
-                bytesWritten,
-                NULL
-            );
-
-            if(!isWriteFile) {
-                fprintf(stderr, "[ERROR] Couldn't write number prefix.");
-                return 1;
-            }
+        // Prepare the next line
+        if(buffer[i] == '\n') {
+            (*lineNumber)++;
+            atLineStart = true;
         }
     }
 
