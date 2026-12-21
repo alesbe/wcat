@@ -14,7 +14,7 @@ int copyStream(HANDLE hFile, HANDLE hOutput, const Options* options);
 int processFile(char* fileName, HANDLE hOutput, const Options* options);
 int processStdin(HANDLE hOutput, const Options* options);
 int writeNumberedLines(HANDLE hOutput, char* buffer, int bytesRead, DWORD* bytesWritten, int* lineNumber);
-int printCount(int* lineNumber, HANDLE hOutput, DWORD* bytesWritten);
+int printCount(int lineNumber, HANDLE hOutput, DWORD* bytesWritten);
 
 int main(int argc, char *argv[]) {
     Options options = {0};
@@ -157,7 +157,9 @@ int copyStream(HANDLE hInput, HANDLE hOutput, const Options* options) {
 
         // Check options
         if(options->numberLines) {
-            writeNumberedLines(hOutput, buffer, bytesRead, &bytesWritten, &lineNumber);
+            if (writeNumberedLines(hOutput, buffer, bytesRead, &bytesWritten, &lineNumber) != 0) {
+                return 1;
+            }
 
         // If no options, write whole the buffer
         } else {
@@ -227,31 +229,15 @@ int writeNumberedLines(HANDLE hOutput, char* buffer, int bytesRead, DWORD* bytes
                 fprintf(stderr, "[ERROR] Couldn't write number prefix.");
                 return 1;
             }
-
-            // Write new line. If there are multiple files, it doesnt print it right under
-            char newLine = '\n';
-            isWriteFile = WriteFile(
-                hOutput,
-                &newLine,
-                1,
-                bytesWritten,
-                NULL
-            );
-
-            if(!isWriteFile) {
-                fprintf(stderr, "[ERROR] Couldn't write number prefix.");
-                return 1;
-            }
-            *lineNumber = *lineNumber + 1;
         }
     }
 
     return 0;
 }
 
-int printCount(int* lineNumber, HANDLE hOutput, DWORD* bytesWritten) {
+int printCount(int lineNumber, HANDLE hOutput, DWORD* bytesWritten) {
     char numPrefix[32];
-    int prefixLength = snprintf(numPrefix, sizeof(numPrefix), "%6d\t", *lineNumber);
+    int prefixLength = snprintf(numPrefix, sizeof(numPrefix), "%6d\t", lineNumber);
 
     BOOL isWriteFile = WriteFile(
         hOutput,
